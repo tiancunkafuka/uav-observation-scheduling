@@ -75,7 +75,7 @@ def main():
             transform=ax.transAxes, fontsize=8, color=C["ink2"], va="top")
     ax.set_title("Certified schedule (10.3521 s): stations, pairings, LOS",
                  fontsize=9)
-    out = os.path.join(FIGDIR, "sci_fig6_mission.png")
+    out = os.path.join(FIGDIR, "sci_fig5_mission.png")
     fig.savefig(out, dpi=600, bbox_inches="tight")
     fig.savefig(out.replace(".png", ".pdf"), bbox_inches="tight")
     print("saved", out)
