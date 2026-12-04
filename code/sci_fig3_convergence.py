@@ -79,7 +79,7 @@ def main():
     ax.set_ylim(10.335, 10.90)
     ax.legend(fontsize=7, frameon=False, loc="upper right")
     fig.tight_layout()
-    out = os.path.join(FIGDIR, "sci_fig5_convergence.png")
+    out = os.path.join(FIGDIR, "sci_fig6_convergence.png")
     fig.savefig(out, dpi=600, bbox_inches="tight")
     fig.savefig(out.replace(".png", ".pdf"), bbox_inches="tight")
     print(f"saved {out}")
