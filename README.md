@@ -78,7 +78,8 @@ Run times below are from a 2026 desktop PC and are indicative only.
 | Script | What it produces |
 | --- | --- |
 | `python sci_inst_multiseed.py S` | Random instances, size S (`M`, `L` also available), 20 seeds each |
-| `python sci_alns_baseline.py` | ALNS baseline (≈ 24 min per run) |
+| `python sci_alns_baseline.py` | ALNS baseline, single seed (≈ 24 min per run) |
+| `python sci_alns_multiseed.py <seed>` | ALNS baseline, per-seed run (four seeds reported in Table 3; results in `sci_alns_multiseed_*.json`) |
 | `python sci_grid_ablation.py` | Ablation: continuous/refined-grid vs. coarse-grid variants |
 | `python sci_grid_ablation_005.py` | Ablation at 0.05 m resolution (requires regenerating the 0.05 m masks, see below) |
 | `python sci_resched.py` | Rescheduling scenarios (Table 6 of the paper) |
