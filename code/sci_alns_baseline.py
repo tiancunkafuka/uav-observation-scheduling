@@ -7,9 +7,9 @@ sci_alns_baseline.py — ALNS 基线（评审二轮 P3：竞争性元启发式�
 （同评估预算 = 公平对照）。
 破坏算子：rem_double（摘走双班车第二任务）、rem_alert（随机预警去掉
 一个覆盖车）、rem_vehicle（清空一辆车）。
-修复算子：greedy_fill（p 表最小增量补覆盖）、random_fill。
+修复算子：greedy_fill（p 表最小增量补覆盖，概率 0.5）/random_fill（0.5）。
 接受准则：记录到记录（RTR，当前解与最优解偏差 1% 内接受，否则随机
-扰动重试），迭代 ~2000，结构池去重缓存（相同结构不重复评估）。
+扰动重试），迭代 200，结构池去重缓存（相同结构不重复评估）。
 输出：results/sci_alns_baseline.csv（实例标签、ALNS 最优、评估数、耗时、
 与论文管线最优的差距）。
 """
