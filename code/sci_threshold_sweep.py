@@ -194,32 +194,34 @@ def main():
     df = pd.DataFrame(rows)
     df.to_csv(os.path.join(RESDIR, "sci_threshold_sweep.csv"), index=False)
 
-    fig, axes = plt.subplots(1, 2, figsize=(5.2, 2.4))
+    fig, axes = plt.subplots(1, 2, figsize=(6.3, 2.6))
     colors = {"T1": "#0072B2", "T2": "#D55E00", "T3": "#009E73"}
     ax = axes[0]
     for a in ALERTS:
         sub = df[df.case == a]
-        ax.plot(sub.v_over_omega, sub.gap_ms, 'o-', ms=3.5, lw=1.1,
+        ax.plot(sub.frac, sub.arc_opt_s, 'o-', ms=3.5, lw=1.1,
                 color=colors[a], label=a)
-        ax.axvline(sub.r_min.iloc[0], color=colors[a], ls=':', lw=0.8)
-    ax.axhline(0, color='0.6', lw=0.7)
-    ax.set_xlabel(r'$v/\omega$ (m)')
-    ax.set_ylabel('Arc-restriction loss (ms)')
-    ax.legend(frameon=False, fontsize=7.5, title='alert', title_fontsize=7.5)
+    ax.axvline(1.0, color='0.35', ls=':', lw=0.9)
+    ax.set_xlabel(r'$v/\omega$ (fraction of $r_{\min}$)')
+    ax.set_ylabel('Pointing time (s)')
     ax.set_title('(a) Benchmark', fontsize=9)
     ax = axes[1]
     sub = df[df.case == 'synthetic']
-    adv = (sub.boundary_opt_s - sub.interior_opt_s) * 1000.0
-    ax.plot(sub.v_over_omega, adv, 'o-', ms=3.5, lw=1.1, color='#0072B2')
-    ax.axvline(sub.r_min.iloc[0], color='0.35', ls=':', lw=0.8)
-    ax.axhline(0, color='0.6', lw=0.7)
-    ax.set_xlabel(r'$v/\omega$ (m)')
-    ax.set_ylabel('Interior advantage (ms)')
-    ax.set_title('(b) Open field, $R$=80 m', fontsize=9)
+    ax.plot(sub.frac, sub.boundary_opt_s, 'o-', ms=3.5, lw=1.1, color='#0072B2')
+    ax.axvline(1.0, color='0.35', ls=':', lw=0.9)
+    ax.set_xlabel(r'$v/\omega$ (fraction of $r_{\min}$)')
+    ax.set_ylabel('Pointing time (s)')
+    ax.set_title('(b) Open field, $R$ = 80 m', fontsize=9)
     for a_ in axes:
         a_.ticklabel_format(useOffset=False)
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=3,
+               frameon=False, fontsize=7.5, title="target",
+               title_fontsize=7.5, bbox_to_anchor=(0.5, -0.02))
     fig.tight_layout()
     fig.savefig(os.path.join(FIGDIR, "fig_sci_threshold_sweep.png"), dpi=300)
+    fig.savefig(os.path.join(FIGDIR, "fig_sci_threshold_sweep.pdf"),
+                bbox_inches="tight")
     print('fig saved; rows:', len(df), flush=True)
     return df
 

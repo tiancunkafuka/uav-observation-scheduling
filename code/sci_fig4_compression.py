@@ -52,7 +52,7 @@ def main():
     ax.set_xticks(x)
     ax.set_xticklabels(tgts)
     ax.set_ylabel("candidate count (log)")
-    ax.set_xlabel("alert")
+    ax.set_xlabel("target")
     ax.legend(fontsize=7, frameon=False, loc="upper center",
               bbox_to_anchor=(0.5, -0.14), ncol=3, columnspacing=0.9)
     ratio = [f / b for f, b in zip(full, bound)]

@@ -106,7 +106,7 @@ def fig2_struct_lb():
           f"(threshold {thr:.4f} s)")
     # 双面板：左=全分布，右=评估区放大（in-set 会遮挡数据，改为并排面板）
     import matplotlib.gridspec as gspec
-    fig = plt.figure(figsize=(5.51, 2.5))
+    fig = plt.figure(figsize=(6.29, 3.71))
     grid = gspec.GridSpec(1, 2, width_ratios=[1.6, 1.0], wspace=0.30)
     ax = fig.add_subplot(grid[0])
     axi = fig.add_subplot(grid[1])
@@ -119,21 +119,12 @@ def fig2_struct_lb():
                    f"evaluated ({n_eval})"])
     ytop = ax.get_ylim()[1]
     ax.axvline(best, color=ps.C["slot8"], lw=1.4, ls="--", zorder=3)
-    ax.annotate(f"certified optimum {best:.4f} s", (best, 0.90 * ytop),
-                textcoords="offset points", xytext=(6, 0), fontsize=8,
-                color=ps.C["ink"],
-                bbox=dict(facecolor=ps.C["surface"], edgecolor="none",
-                          pad=1.2))
     ax.axvline(thr, color=ps.C["slot2"], lw=1.2, ls=":", zorder=3)
-    ax.annotate(f"pruning threshold\n{thr:.4f} s (best + 0.5)",
-                (thr, 0.60 * ytop),
-                textcoords="offset points", xytext=(6, 0), fontsize=8,
-                color=ps.C["slot2"],
-                bbox=dict(facecolor=ps.C["surface"], edgecolor="none",
-                          pad=1.2))
     ax.set_xlabel("structural lower bound LB4 (s)")
     ax.set_ylabel("configurations")
-    ax.legend(fontsize=7, frameon=False, loc="upper left")
+    ax.legend(fontsize=7, frameon=False, ncol=2, loc="upper center",
+              bbox_to_anchor=(0.5, 1.16))
+    fig.subplots_adjust(top=0.80)
     # 右面板：评估区放大
     axi.hist(lbs[~pruned], bins=np.linspace(lbs[~pruned].min() - 0.02,
              thr + 0.02, 21), color=ps.C["seq700"],
