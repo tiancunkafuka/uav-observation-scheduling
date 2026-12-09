@@ -1,0 +1,16 @@
+{
+ "Sc": {
+  "seed": "1",
+  "continuous": 14.014407918949455,
+  "cp_value": 14.014,
+  "cp_opt": true,
+  "t_s": 10.7
+ },
+ "Mc": {
+  "seed": "7",
+  "continuous": 8.835410277903906,
+  "cp_value": 8.818,
+  "cp_opt": true,
+  "t_s": 64.6
+ }
+}

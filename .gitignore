@@ -4,3 +4,7 @@ __pycache__/
 *.tmp
 .ipynb_checkpoints/
 figs/
+
+# Regenerable grid caches (0.05 m masks etc.) — excluded from VCS
+results/*.npz
+*_log.txt

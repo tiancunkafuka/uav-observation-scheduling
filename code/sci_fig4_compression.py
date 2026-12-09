@@ -29,7 +29,7 @@ def main():
     tgts = ["T1", "T2", "T3"]
     full, bound, arc = [], [], []
     for a in tgts:
-        d = np.load(os.path.join(RESDIR, f"q1_grid_{a}_v2.npz"))
+        d = np.load(os.path.join(RESDIR, f"q1_grid_{a}_v3.npz"))
         m = d["mask"]
         inner = m[1:-1, 1:-1]
         nb_all = (m[:-2, 1:-1] & m[2:, 1:-1] & m[1:-1, :-2] & m[1:-1, 2:]

@@ -27,7 +27,8 @@ import numpy as np
 
 import common as cm
 from ortools.sat.python import cp_model
-from sci_boundary_arc import boundary_points, p_arc_single, observable_open
+from sci_boundary_arc import (boundary_points, p_arc_single, observable_open,
+                              slew_at)
 import sci_instances as si
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -38,14 +39,20 @@ GRID_DMIN = 0.5    # d_min 区域粗网格步长 (m)
 
 
 def _tau_region_safe(tgt):
-    """区域内最小转向时间的安全下估计：全场网格最小 − Lipschitz 修正。"""
+    """区域内最小转向时间的安全下估计：全场网格最小 − Lipschitz 修正。
+
+    2026-12-08 修复(方向性 bug):方位角必须是"从站位指向目标"的
+    arctan2(tgt_y − y, tgt_x − x)。旧版写反为 arctan2(y − tgt_y, x − tgt_x),
+    pan = |180°−az| 系统性偏离 min(az, 360°−az),τ_min 被扭曲(多数偏大,
+    少数偏小),导致 LB2/LB4 链成本失效——新独立实例上曾出现 UB < LB2 的
+    负间隙。修正后 τ_min 严格是全场最小 − 修正。"""
     H = tgt[2]
     rmin = (H - cm.CAM_H) / np.tan(np.deg2rad(cm.ELEV_MAX))
     L = (1.0 / np.deg2rad(cm.GIMBAL_OMEGA)) * (1.0 / rmin + 1.0 / (H - cm.CAM_H))
     xs = np.arange(0.0, 100.0 + 1e-9, GRID_TAU)
     X, Y = np.meshgrid(xs, xs)
     r = np.hypot(X - tgt[0], Y - tgt[1])
-    az = np.mod(np.rad2deg(np.arctan2(Y - tgt[1], X - tgt[0])), 360.0)
+    az = np.mod(np.rad2deg(np.arctan2(tgt[1] - Y, tgt[0] - X)), 360.0)
     pan = np.minimum(az % 360.0, 360.0 - (az % 360.0))
     elev = np.rad2deg(np.arctan2(H - cm.CAM_H, r))
     slew = np.maximum(pan, np.abs(elev)) / cm.GIMBAL_OMEGA
@@ -61,8 +68,56 @@ def _region_cells(rects, tgt):
     return np.stack([X[m], Y[m]], axis=1)
 
 
+def _cond_holds(tgt):
+    """Theorem 1 条件是否成立:ω_rad·r_min > v 且 ω_rad·(H−2) > v。
+    (H ≥ 20 m 时第二式恒成立,故等价于 H 不太高;随机实例 H~U(20,60)
+    时约半数预警不满足,必须回退到网格下界。)"""
+    H = tgt[2]
+    r_min = (H - cm.CAM_H) / np.tan(np.deg2rad(cm.ELEV_MAX))
+    w_rad = np.deg2rad(cm.GIMBAL_OMEGA)
+    return (w_rad * r_min > cm.VEH_SPEED) and (w_rad * (H - cm.CAM_H) > cm.VEH_SPEED)
+
+
+def _grid_fallback_setup(tgt, rects, h=0.1):
+    """条件失效预警的网格下界预处理(目标级,与车辆无关):
+    可观测掩码、掩码点坐标、掩码点 slew、Lipschitz 修正 L_p。
+    掩码与 τ 只依赖 (tgt, rects),对所有车辆相同 —— 缓存后每辆车
+    只需一次向量化 min(de/v + τ)。
+
+    2026-12-09 性能修复:旧实现 _pmin_grid_safe 对每辆车重算 1001×1001
+    掩码(Lc:30 车 × 约 10 个失效预警 × 100 万点,单实例 ~40 min)。
+    数学结果逐位相同,仅消除重复计算。"""
+    H = tgt[2]
+    r_min = (H - cm.CAM_H) / np.tan(np.deg2rad(cm.ELEV_MAX))
+    L_tau = (1.0 / np.deg2rad(cm.GIMBAL_OMEGA)) * max(1.0 / r_min,
+                                                     1.0 / (H - cm.CAM_H))
+    L_p = 1.0 / cm.VEH_SPEED + L_tau
+    xs = np.arange(0.0, 100.0 + 1e-9, h)
+    X, Y = np.meshgrid(xs, xs)
+    m, _, _ = observable_open(X, Y, tgt[0], tgt[1], H, rects=rects)
+    if not m.any():
+        raise RuntimeError("observable region empty for target")
+    pts = np.stack([X[m], Y[m]], axis=1)
+    tau = slew_at(pts, tgt)
+    corr = L_p * h * np.sqrt(2) / 2
+    return pts, tau, corr
+
+
+def _pmin_grid_vals(v0, pts, tau, corr):
+    """单辆车在网格下界上的值:min_pts(de/v + τ) − corr。
+    Euclidean ≤ 真实路径距离 → 网格最小是真 p_min 的下估计;
+    修正项 L_p·h√2/2(L_p = 1/v + L_τ)吸收网格分辨率误差。"""
+    de = np.hypot(pts[:, 0] - v0[0], pts[:, 1] - v0[1])
+    return float((de / cm.VEH_SPEED + tau).min() - corr)
+
+
 def alert_stats(inst):
-    """每预警：弧边界集、区域 τ_min（安全）、q、pmin(v,a)、区域粗网格胞。"""
+    """每预警：弧边界集、区域 τ_min（安全）、q、pmin(v,a)、区域粗网格胞。
+
+    2026-12-08 修复:LB 有效性——pmin 仅在 Theorem 1 条件成立时取弧上
+    最小(定理保证 = 真 p_min);条件失效的预警改用全场网格最小
+    (Euclidean 松弛 + Lipschitz 修正),否则 LB1/LB2/LB4 会被高估
+    (独立实例上曾出现 UB < LB2 的负间隙)。"""
     rects = np.array(inst["buildings"], dtype=float)
     vehs = np.array(inst["vehicles"], dtype=float)
     tgts = [tuple(t) for t in inst["targets"]]
@@ -71,18 +126,25 @@ def alert_stats(inst):
     for a, tgt in enumerate(tgts):
         pts, _, kept = boundary_points(tgt, rects=rects)
         tau_min = _tau_region_safe(tgt)
+        ok = _cond_holds(tgt)
+        if not ok:
+            fb_pts, fb_tau, fb_corr = _grid_fallback_setup(tgt, rects)
         pvals = []
         for vi, v0 in enumerate(vehs):
-            p, _, _ = p_arc_single(v0, tgt, kept=kept, rects=rects)
+            if ok:
+                p, _, _ = p_arc_single(v0, tgt, kept=kept, rects=rects)
+            else:
+                p = _pmin_grid_vals(v0, fb_pts, fb_tau, fb_corr)
             pmin[vi, a] = p
             pvals.append(p)
         pvals = np.sort(pvals)
         q = float(pvals[1])
         cells = _region_cells(rects, tgt)
         stats.append({"pts": pts, "tau_min": tau_min, "q": q,
-                      "cells": cells})
+                      "cells": cells, "cond_ok": bool(ok)})
         print(f"  alert {a}: 弧点 {len(pts)}, 区域τ_min={tau_min:.3f}, "
-              f"q={q:.3f}, 粗网格胞 {len(cells)}", flush=True)
+              f"q={q:.3f}, 粗网格胞 {len(cells)}, 条件{'成立' if ok else '失效→网格下界'}",
+              flush=True)
     return stats, pmin, rects, vehs, tgts
 
 
